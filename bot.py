@@ -12,6 +12,8 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO,
 )
+# Log ထဲမှာ bot token ပါတဲ့ httpx INFO request URL တွေကို လျှော့ချရန်
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 BASE_DIR = Path(__file__).resolve().parent
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
@@ -42,14 +44,33 @@ def save_map(data: dict) -> None:
 
 
 async def delete_later(context: ContextTypes.DEFAULT_TYPE) -> None:
-    job_data = context.job.data or {}
-    chat_id = job_data.get("chat_id")
-    message_id = job_data.get("message_id")
-    if chat_id and message_id:
-        try:
-            await context.bot.delete_message(chat_id=chat_id, message_id=message_id)
-        except TelegramError:
-            pass
+    job = context.job
+    if not job or not job.data:
+        return
+
+    chat_id = job.data.get("chat_id")
+    message_id = job.data.get("message_id")
+    if not chat_id or not message_id:
+        return
+
+    try:
+        deleted = await context.bot.delete_message(
+            chat_id=chat_id,
+            message_id=message_id,
+        )
+        logging.info(
+            "Auto-deleted message %s in chat %s: %s",
+            message_id,
+            chat_id,
+            deleted,
+        )
+    except TelegramError as exc:
+        logging.warning(
+            "Failed to auto-delete message %s in chat %s: %s",
+            message_id,
+            chat_id,
+            exc,
+        )
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -82,7 +103,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             chat_id=chat_id,
             from_chat_id=int(entry["storage_chat_id"]),
             message_id=int(entry["message_id"]),
-            protect_content=False,  # forward/save ပိတ်ချင်ရင် True ပြောင်းပါ
+            protect_content=True,
         )
     except (TelegramError, KeyError, ValueError):
         logging.exception("Failed to copy movie %s", movie_id)
@@ -91,17 +112,32 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         )
         return
 
-    delay = int(entry.get("auto_delete_seconds", 0))
+    try:
+        await status_msg.delete()
+    except TelegramError:
+        pass
+
+    delay = float(entry.get("auto_delete_seconds", 0))
     if delay > 0 and context.job_queue:
-        mins = max(1, delay // 60)
-        await update.message.reply_text(
-            f"⏳ Copyright/storage ထိန်းသိမ်းဖို့ ဒီဖိုင်ကို {mins} မိနစ်ကြာရင် အလိုလို ဖျက်ပါမယ်။"
+        mins = max(1, int((delay + 59) // 60))
+        notice_msg = await update.message.reply_text(
+            f"⏳ Copyright/storage ထိန်းသိမ်းဖို့ ဒီဖိုင်ကို {mins} မိနစ်ကြာရင် အလိုလို ဖျက်ပါမယ်။",
+            protect_content=True,
         )
         context.job_queue.run_once(
             delete_later,
             when=delay,
+            name=f"del_{chat_id}_{sent.message_id}",
             data={"chat_id": chat_id, "message_id": sent.message_id},
         )
+        context.job_queue.run_once(
+            delete_later,
+            when=delay,
+            name=f"del_notice_{chat_id}_{notice_msg.message_id}",
+            data={"chat_id": chat_id, "message_id": notice_msg.message_id},
+        )
+    elif delay > 0 and not context.job_queue:
+        logging.warning("JobQueue is not available; cannot schedule auto-delete.")
 
 
 async def add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
