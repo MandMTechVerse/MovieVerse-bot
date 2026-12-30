@@ -16,5 +16,35 @@
     "storage_chat_id": -1005900144996,
     "message_id": 5,
     "auto_delete_seconds": 10800
+  },
+  "m10004": {
+    "title": "Harry Potter & The Goblet Of Fire",
+    "storage_chat_id": -1005900144996,
+    "message_id": 6,
+    "auto_delete_seconds": 10800
+  },
+  "m10005": {
+    "title": "Harry Potter & The Order Of The Phoenix",
+    "storage_chat_id": -1005900144996,
+    "message_id": 7,
+    "auto_delete_seconds": 10800
+  },
+  "m10006": {
+    "title": "Harry Potter & The Half-Blood Prince",
+    "storage_chat_id": -1005900144996,
+    "message_id": 8,
+    "auto_delete_seconds": 10800
+  },
+  "m10007": {
+    "title": "Harry Potter & The Deathly Hollows : Part 1",
+    "storage_chat_id": -1005900144996,
+    "message_id": 9,
+    "auto_delete_seconds": 10800
+  },
+  "m10008": {
+    "title": "Harry Potter & The Deathly Hollows : Part 2",
+    "storage_chat_id": -1005900144996,
+    "message_id": 10,
+    "auto_delete_seconds": 10800
   }
 }
