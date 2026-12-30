@@ -110,7 +110,7 @@ async def add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if ADMIN_IDS and update.effective_user.id not in ADMIN_IDS:
         return
 
-    # Usage: /addmovie m0003 -1001234567890 25 Movie Title Here
+    # Usage: /addmovie m10002 -1001234567890 25 Movie Title Here
     args = context.args or []
     if len(args) < 4:
         await update.message.reply_text(
@@ -142,15 +142,32 @@ def main() -> None:
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN environment variable မထည့်ရသေးပါ။")
 
-    # Python 3.14 မှာ main thread event loop မရှိတဲ့ error မတက်အောင် ဖန်တီးပေးခြင်း
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
-    # JobQueue သုံးဖို့ python-telegram-bot[job-queue] install လုပ်ထားရပါမယ်
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("addmovie", add_movie))
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+    webhook_base = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    port = int(os.environ.get("PORT", "10000"))
+
+    if webhook_base:
+        # Render Free Web Service အတွက် webhook mode
+        url_path = os.environ.get("WEBHOOK_PATH", "telegram-webhook").strip().strip("/")
+        webhook_url = f"{webhook_base}/{url_path}"
+        logging.info("Starting webhook on port %s with URL %s", port, webhook_url)
+        app.run_webhook(
+            listen="0.0.0.0",
+            port=port,
+            url_path=url_path,
+            webhook_url=webhook_url,
+            allowed_updates=Update.ALL_TYPES,
+        )
+    else:
+        # Local စမ်းသပ်ချိန်အတွက် polling mode
+        logging.info("RENDER_EXTERNAL_URL not set; falling back to polling.")
+        app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":
