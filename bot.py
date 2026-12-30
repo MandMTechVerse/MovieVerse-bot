@@ -274,7 +274,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if delay > 0:
         mins = max(1, int((delay + 59) // 60))
         notice_msg = await update.message.reply_text(
-            f"⏳ Copyright/storage ထိန်းသိမ်းဖို့ ဒီဖိုင်ကို {mins} မိနစ်ကြာရင် အလိုလို ဖျက်ပါမယ်။",
+            f"⏳ Copyright/Storage ထိန်းသိမ်းဖို့ ဒီဖိုင်ကို {mins} မိနစ်ကြာရင် အလိုလို ဖျက်ပါမယ်။",
             protect_content=True,
         )
         delete_at = time.time() + delay
