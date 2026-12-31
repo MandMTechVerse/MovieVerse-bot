@@ -34,7 +34,7 @@ ADMIN_IDS = {
     if x.strip().isdigit()
 }
 
-# Persistent pending deletes via GitHub Gist API (zero-cost, no repo commit noise)
+# Persistent pending deletes via GitHub Gist API (cleanup is handled by Cloudflare Worker)
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GIST_ID = os.environ.get("GIST_ID", "").strip()
 GIST_FILENAME = os.environ.get("GIST_FILENAME", "pending_deletes.json").strip()
@@ -157,75 +157,6 @@ async def add_pending_delete(chat_id: int, message_id: int, delete_at: float) ->
                 logging.warning("Failed to persist pending delete to Gist: %s", exc)
 
 
-async def sweep_expired_deletes(context: ContextTypes.DEFAULT_TYPE) -> None:
-    global _pending_cache, _pending_loaded
-    async with _pending_lock:
-        items = list(await ensure_pending_loaded())
-        if not items:
-            return
-
-        now = time.time()
-        remaining: list[dict[str, Any]] = []
-        changed = False
-
-        for item in items:
-            chat_id = item.get("chat_id")
-            message_id = item.get("message_id")
-            delete_at = float(item.get("delete_at", 0))
-
-            if not chat_id or not message_id:
-                changed = True
-                continue
-
-            if now >= delete_at:
-                changed = True
-                try:
-                    deleted = await context.bot.delete_message(
-                        chat_id=chat_id,
-                        message_id=message_id,
-                    )
-                    logging.info(
-                        "Sweep-deleted message %s in chat %s: %s",
-                        message_id,
-                        chat_id,
-                        deleted,
-                    )
-                except TelegramError as exc:
-                    logging.warning(
-                        "Sweep failed to delete message %s in chat %s: %s",
-                        message_id,
-                        chat_id,
-                        exc,
-                    )
-            else:
-                remaining.append(item)
-
-        if changed:
-            _pending_cache = remaining
-            if _gist_enabled():
-                try:
-                    await _push_pending_to_gist(remaining)
-                    _pending_loaded = True
-                except Exception as exc:
-                    logging.warning("Failed to sync swept pending deletes to Gist: %s", exc)
-
-
-async def post_init(application: Application) -> None:
-    class _Ctx:
-        def __init__(self, bot):
-            self.bot = bot
-
-    await sweep_expired_deletes(_Ctx(application.bot))  # type: ignore[arg-type]
-
-    if application.job_queue:
-        application.job_queue.run_repeating(
-            sweep_expired_deletes,
-            interval=60,
-            first=30,
-            name="sweep_expired_deletes",
-        )
-
-
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message or not update.effective_chat:
         return
@@ -323,7 +254,7 @@ def main() -> None:
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
-    app = Application.builder().token(BOT_TOKEN).post_init(post_init).build()
+    app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("addmovie", add_movie))
 
