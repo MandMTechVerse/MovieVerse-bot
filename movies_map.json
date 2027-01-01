@@ -64,5 +64,11 @@
     "storage_chat_id": -1005900144996,
     "message_id": 13,
     "auto_delete_seconds": 10800
+  },
+  "m10012": {
+    "title": "Ramayana - Rise Of A Legend",
+    "storage_chat_id": -1005900144996,
+    "message_id": 14,
+    "auto_delete_seconds": 12600
   }
 }
