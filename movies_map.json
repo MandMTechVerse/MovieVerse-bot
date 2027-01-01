@@ -46,5 +46,23 @@
     "storage_chat_id": -1005900144996,
     "message_id": 10,
     "auto_delete_seconds": 10800
+  },
+  "m10009": {
+    "title": "Fantastic Beasts And Where To Find Them",
+    "storage_chat_id": -1005900144996,
+    "message_id": 11,
+    "auto_delete_seconds": 10800
+  }.
+  "m10010": {
+    "title": "Fantastic Beasts = The Crimes Of Grindelwald",
+    "storage_chat_id": -1005900144996,
+    "message_id": 12,
+    "auto_delete_seconds": 10800
+  },
+  "m10011": {
+    "title": "Fantastic Beasts - The Secrets Of Dumbledore",
+    "storage_chat_id": -1005900144996,
+    "message_id": 13,
+    "auto_delete_seconds": 10800
   }
 }
