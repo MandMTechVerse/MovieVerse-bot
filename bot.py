@@ -166,6 +166,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await update.message.reply_text(
             "MovieVerse Bot မှ ကြိုဆိုပါတယ်။\n"
             "Website ပေါ်က Watch ခလုတ်ကို နှိပ်ပြီး ဝင်လာပါ။"
+            "Website Link - https://mandmtechverse.github.io/MovieVerse"
         )
         return
 
