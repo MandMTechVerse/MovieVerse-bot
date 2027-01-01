@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 from telegram import Update
 from telegram.error import TelegramError
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -38,6 +38,12 @@ ADMIN_IDS = {
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GIST_ID = os.environ.get("GIST_ID", "").strip()
 GIST_FILENAME = os.environ.get("GIST_FILENAME", "pending_deletes.json").strip()
+
+WELCOME_TEXT = (
+    "MovieVerse Bot မှ ကြိုဆိုပါတယ်။\n"
+    "Website ပေါ်က Watch ခလုတ်ကို နှိပ်ပြီး ဝင်လာပါ။\n"
+    "Website Link - https://mandmtechverse.github.io/MovieVerse"
+)
 
 _pending_cache: list[dict[str, Any]] = []
 _pending_loaded = False
@@ -139,7 +145,16 @@ async def ensure_pending_loaded() -> list[dict[str, Any]]:
 async def add_pending_delete(chat_id: int, message_id: int, delete_at: float) -> None:
     global _pending_cache, _pending_loaded
     async with _pending_lock:
-        items = list(await ensure_pending_loaded())
+        if _gist_enabled():
+            try:
+                items = await _fetch_pending_from_gist()
+                _pending_loaded = True
+            except Exception as exc:
+                logging.warning("Failed to refresh pending deletes from Gist; using cache: %s", exc)
+                items = list(await ensure_pending_loaded())
+        else:
+            items = list(await ensure_pending_loaded())
+
         items.append(
             {
                 "chat_id": chat_id,
@@ -163,11 +178,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     args = context.args or []
     if not args:
-        await update.message.reply_text(
-            "MovieVerse Bot မှ ကြိုဆိုပါတယ်။\n"
-            "Website ပေါ်က Watch ခလုတ်ကို နှိပ်ပြီး ဝင်လာပါ။"
-            "Website Link - https://mandmtechverse.github.io/MovieVerse"
-        )
+        await update.message.reply_text(WELCOME_TEXT, protect_content=True)
         return
 
     movie_id = args[0].strip()
@@ -248,6 +259,12 @@ async def add_movie(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text(f"✅ {movie_id} ({title}) ကို သိမ်းပြီးပါပြီ။")
 
 
+async def fallback_reply(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not update.message:
+        return
+    await update.message.reply_text(WELCOME_TEXT, protect_content=True)
+
+
 def main() -> None:
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN environment variable မထည့်ရသေးပါ။")
@@ -258,6 +275,7 @@ def main() -> None:
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("addmovie", add_movie))
+    app.add_handler(MessageHandler(~filters.COMMAND, fallback_reply))
 
     webhook_base = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
     port = int(os.environ.get("PORT", "10000"))
